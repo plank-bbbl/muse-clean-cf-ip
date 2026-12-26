@@ -124,6 +124,48 @@ console.log(formatReport(report));
 if (report.score < 65) console.log("换个 IP 再上");
 ```
 
+## 🇯🇵 自建日本 IP 隧道
+
+免费的纯日本 IP 很少，共享出口又容易被风控。自己有一台日本服务器
+（腾讯云东京、Vultr、Linode 都行）的话，SSH 动态转发就能把它变成
+一个独享的日本 SOCKS5 出口，不用装任何代理软件：
+
+```bash
+# 本地起隧道：127.0.0.1:1080 是 SOCKS5 入口（仅本机监听，不要对外开放）
+ssh -N -D 127.0.0.1:1080 -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes \
+    -o ServerAliveInterval=60 -o ServerAliveCountMax=10 \
+    root@<你的日本服务器IP>
+```
+
+断线自动重连就套个 supervisor 循环（`while true; do ssh ...; sleep 5; done`），
+pid 和日志自己管。验证出口：
+
+```bash
+curl --socks5-hostname 127.0.0.1:1080 https://api.ipify.org
+# 返回的应该是你日本服务器的 IP
+```
+
+Muse 的工具走这个出口：
+
+```bash
+# 单条命令
+curl --socks5-hostname 127.0.0.1:1080 https://example.com
+
+# 整段会话（注意：先清掉已有的 http_proxy/https_proxy 环境变量，
+# 否则部分工具会优先走旧代理，SOCKS5 形同虚设）
+unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY
+export ALL_PROXY=socks5h://127.0.0.1:1080
+```
+
+注意：
+
+- 这是**你自己的服务器、自己用**，不要做成公开开放代理，
+  也不要把服务器 IP、密码写进公开仓库。
+- 机房 IP 不保证干净（GitHub 注册页照样可能 403），
+  先用本工具测一遍评分再决定用在哪。
+- 隧道只改变工具的出口；云浏览器是独立环境，接不了这个 SOCKS5，
+  浏览器被拦还是换浏览器环境那套。
+
 ## 🤝 参与贡献
 
 - [ ] 更多风控站点探测（欢迎提 PR，注明拦截页特征）
